@@ -1,0 +1,23 @@
+{
+  "name": "openclaw-cloudflare-worker",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker for OpenClaw Platform - Multi-user workspace proxy with authentication",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "test": "vitest"
+  },
+  "keywords": ["openclaw", "cloudflare", "worker", "ai", "proxy"],
+  "author": "OpenClaw Platform",
+  "license": "MIT",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240405.0",
+    "wrangler": "^3.50.0",
+    "vitest": "^1.5.0"
+  },
+  "dependencies": {
+    "@tsndr/cloudflare-worker-jwt": "^2.5.3"
+  }
+}

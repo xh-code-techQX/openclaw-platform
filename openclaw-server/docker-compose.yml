@@ -1,0 +1,133 @@
+version: '3.8'
+
+services:
+  openclaw-gateway:
+    image: openclaw/openclaw:latest
+    container_name: openclaw-gateway
+    restart: unless-stopped
+    ports:
+      - "18789:18789"
+    environment:
+      # Gateway configuration
+      - OPENCLAW_GATEWAY_PORT=18789
+      - OPENCLAW_GATEWAY_BIND=0.0.0.0
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN}
+      - OPENCLAW_GATEWAY_PASSWORD=${OPENCLAW_GATEWAY_PASSWORD}
+      
+      # Model providers (configure as needed)
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      
+      # Default model configuration
+      - OPENCLAW_DEFAULT_MODEL=${OPENCLAW_DEFAULT_MODEL:-openclaw/default}
+      - OPENCLAW_DEFAULT_EMBEDDING_MODEL=${OPENCLAW_DEFAULT_EMBEDDING_MODEL}
+      
+      # Workspace and storage
+      - OPENCLAW_WORKSPACE_DIR=/workspace
+      - OPENCLAW_DATA_DIR=/data
+      
+      # Security settings
+      - OPENCLAW_AUTH_MODE=${OPENCLAW_AUTH_MODE:-token}
+      - OPENCLAW_CORS_ORIGINS=${OPENCLAW_CORS_ORIGINS:-*}
+      
+      # Logging
+      - OPENCLAW_LOG_LEVEL=${OPENCLAW_LOG_LEVEL:-info}
+      - OPENCLAW_LOG_FORMAT=${OPENCLAW_LOG_FORMAT:-json}
+      
+      # Feature flags
+      - OPENCLAW_ENABLE_BROWSER=${OPENCLAW_ENABLE_BROWSER:-true}
+      - OPENCLAW_ENABLE_CANVAS=${OPENCLAW_ENABLE_CANVAS:-true}
+      - OPENCLAW_ENABLE_FILES=${OPENCLAW_ENABLE_FILES:-true}
+      
+    volumes:
+      # Persistent workspace storage
+      - ./workspace:/workspace
+      - ./data:/data
+      
+      # Configuration files
+      - ./config:/config:ro
+      
+      # Skills directory
+      - ./skills:/skills
+      
+      # Logs
+      - ./logs:/logs
+      
+    networks:
+      - openclaw-network
+      
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:18789/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+      
+    deploy:
+      resources:
+        limits:
+          cpus: '4'
+          memory: 8G
+        reservations:
+          cpus: '1'
+          memory: 2G
+
+  # Optional: Redis for caching and session storage
+  redis:
+    image: redis:7-alpine
+    container_name: openclaw-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - openclaw-network
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+
+  # Optional: Nginx reverse proxy for SSL termination
+  nginx:
+    image: nginx:alpine
+    container_name: openclaw-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/www:/var/www:ro
+    networks:
+      - openclaw-network
+    depends_on:
+      - openclaw-gateway
+
+  # Optional: File processing service
+  file-processor:
+    image: openclay/file-processor:latest
+    container_name: openclaw-file-processor
+    restart: unless-stopped
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - OPENCLAW_GATEWAY_URL=http://openclaw-gateway:18789
+      - MAX_FILE_SIZE=100MB
+      - SUPPORTED_FORMATS=txt,md,pdf,doc,docx,xls,xlsx,ppt,pptx,json,csv,xml,html
+    volumes:
+      - ./workspace:/workspace
+    networks:
+      - openclaw-network
+    depends_on:
+      - redis
+      - openclaw-gateway
+
+volumes:
+  redis-data:
+    driver: local
+
+networks:
+  openclaw-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

@@ -1,0 +1,37 @@
+name = "openclaw-platform"
+main = "src/index.js"
+compatibility_date = "2024-04-05"
+compatibility_flags = ["nodejs_compat"]
+
+# Environment variables (set these in Cloudflare dashboard or via wrangler secret)
+[vars]
+# OPENCLAW_BACKEND_URL = "http://your-server:18789"  # Set this in dashboard
+# JWT_SECRET = "your-jwt-secret"  # Set this via wrangler secret
+# ENCRYPTION_KEY = "your-encryption-key"  # Set this via wrangler secret
+
+# KV Namespaces for user data and workspace isolation
+[[kv_namespaces]]
+binding = "USER_KV"
+id = "your-user-kv-namespace-id"
+
+[[kv_namespaces]]
+binding = "WORKSPACE_KV"
+id = "your-workspace-kv-namespace-id"
+
+[[kv_namespaces]]
+binding = "SESSION_KV"
+id = "your-session-kv-namespace-id"
+
+# R2 Bucket for file storage
+[[r2_buckets]]
+binding = "FILE_BUCKET"
+bucket_name = "openclaw-files"
+
+# Durable Objects for WebSocket connections
+[[durable_objects.bindings]]
+name = "WEBSOCKET_GATEWAY"
+class_name = "WebSocketGateway"
+
+[[migrations]]
+tag = "v1"
+new_classes = ["WebSocketGateway"]
